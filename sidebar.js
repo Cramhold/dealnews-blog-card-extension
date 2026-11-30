@@ -4,7 +4,7 @@ const DATO = 'https://site-api.datocms.com';
 // public key served to every visitor of dealnews.com (see index.html). Used only by Find offers.
 const DN_CONTENT_API = 'https://api.dealnews.com/content';
 const DN_CONTENT_API_AUTH = 'DN jxqfz29pbv9xpWSYnmJX';
-const PROC_TARGET_CLASS = 'btn-cta';
+const CTA_CLASS = 'btn-cta';
 // Matches full URL tokens containing either of DealNews's own tracking-link
 // paths — "artclick" (e.g. dealnews.com/lw/artclick.html) or the plain
 // "/lw/click.html" redirect — not just the bare keyword, so flagged matches
@@ -27,8 +27,7 @@ const EXPIRED_GROUP_CTA_TEXT = 'Expired Promo';
 
 /* ─── State ─── */
 let offers = [];
-let cardLayout = 'grid'; // 'grid' | 'vertical' — see setCardLayout()
-let cardStyle  = 'standard'; // 'standard' (row layout) | 'classic' (the original card) | 'compact' (experimental) | 'pick' (Creator Pick) | 'table' — see generateHTML()
+let cardStyle  = 'standard'; // 'standard' (row layout) | 'pick' (Creator Pick) | 'table' — see generateHTML()
 let showImages = true;       // false drops each card's image column entirely — see generateHTML()
 let trimLong   = true;       // Standard style: trim long value statements with a "more" (a small script)
 let cpBar      = true;       // Creator Pick style: emit the sort + creator-filter bar (script) — see "Creator Pick card"
@@ -102,8 +101,8 @@ function showToast(msg, isErr = false) {
 }
 
 /* ─── Change Log ───
- * Records exactly what the Processor and Article tabs did to HTML each time
- * they run — removed cards, reordered cards, retexted buttons — so an editor
+ * Records exactly what the Article tab did to HTML each time
+ * it runs — removed cards, reordered cards, retexted buttons — so an editor
  * chasing down an unexpected result can see what actually happened rather
  * than having to reverse-engineer it from the output alone. Session-only
  * (not persisted to chrome.storage): it resets when the sidebar is reopened,
@@ -158,7 +157,7 @@ function toggleChangeLog() {
 /* ─── Tracking link detection ───
  * Flags dealnews.com/lw/artclick.html- and /lw/click.html-style tracking
  * links wherever raw HTML enters the tool (Article tab load, Article tab
- * regenerate output, Processor tab paste) — scans the raw string rather than
+ * regenerate output) — scans the raw string rather than
  * parsed DOM so it catches the pattern in any attribute or text node, not
  * just known link attributes. Both link shapes are flagged together in one
  * combined count/list rather than kept as separate checks, since either one
@@ -182,7 +181,7 @@ function renderTrackingLinkBanner(prefix, matches) {
 
 /* ─── Tabs ─── */
 function setTab(tab) {
-  ['configure', 'processor', 'article', 'links'].forEach(t => {
+  ['configure', 'article', 'links'].forEach(t => {
     document.getElementById('pane-' + t).className = 'pane' + (t === tab ? ' active' : '');
     document.getElementById('tab-' + t).className = 'tab' + (t === tab ? ' active' : '');
   });
@@ -192,7 +191,7 @@ function setTab(tab) {
 // to be separate top-level tabs; merged in here since they already shared the
 // same `offers` state and already cross-linked ("View HTML →"). Re-renders on
 // switch only (not live on every offers edit), matching the original tabs'
-// behavior — setCardLayout() is still the one place that eagerly re-renders
+// behavior — setCardStyle() and the On/Off setters still eagerly re-render
 // both regardless of which sub-view is currently visible.
 function setSubTab(subtab) {
   ['edit', 'preview', 'html'].forEach(t => {
@@ -980,7 +979,7 @@ function parseCalloutValue(callout) {
 }
 
 /* ─── Card options ─────────────────────────────────────────────────────────
- * Style, Layout and the On/Off toggles below only change how generateHTML() and
+ * Style and the On/Off toggles below only change how generateHTML() and
  * renderPreview() render the existing `offers`; nothing about the offers list
  * itself is touched, so flipping them back and forth never loses setup work.
  *
@@ -990,11 +989,10 @@ function parseCalloutValue(callout) {
  * Content ID and the per-offer edits (CTA text, hidden end dates, trimmed
  * descriptions) are never saved: they belong to the article being worked on. */
 const OPTION_DEFAULTS = {
-  style: 'standard', layout: 'grid', images: true, endDates: true, trim: true,
+  style: 'standard', images: true, endDates: true, trim: true,
   bar: true, wasPrice: true, metaLine: true, resize: true, details: true,
 };
-const OPTION_STYLES = ['standard', 'classic', 'compact', 'pick', 'table'];
-const OPTION_LAYOUTS = ['grid', 'vertical'];
+const OPTION_STYLES = ['standard', 'pick', 'table'];
 const OPTIONS_KEY = 'cardOptions';
 let applyingOptions = false; // true while stored choices are being applied, so they are not saved back one by one
 
@@ -1006,7 +1004,7 @@ function markOnOff(base, on) {
 
 function currentOptions() {
   return {
-    style: cardStyle, layout: cardLayout, images: showImages, endDates: showEndDates, trim: trimLong,
+    style: cardStyle, images: showImages, endDates: showEndDates, trim: trimLong,
     bar: cpBar, wasPrice: showWasPrice, metaLine: showMetaLine, resize: resizeImages, details: showDetails,
   };
 }
@@ -1023,15 +1021,7 @@ function applyOptions(stored) {
   const flag = (key) => typeof stored?.[key] === 'boolean' ? stored[key] : OPTION_DEFAULTS[key];
   applyingOptions = true;
   try {
-    setCardLayout(OPTION_LAYOUTS.includes(stored?.layout) ? stored.layout : OPTION_DEFAULTS.layout);
-    setShowImages(flag('images'));
-    setShowEndDates(flag('endDates'));
-    setTrimLong(flag('trim'));
-    setCpBar(flag('bar'));
-    setShowWasPrice(flag('wasPrice'));
-    setShowMetaLine(flag('metaLine'));
-    setResizeImages(flag('resize'));
-    setShowDetails(flag('details'));
+    Object.keys(TOGGLES).forEach(key => setToggle(key, flag(key)));
     setCardStyle(OPTION_STYLES.includes(stored?.style) ? stored.style : OPTION_DEFAULTS.style); // last: it redraws everything
   } finally {
     applyingOptions = false;
@@ -1064,11 +1054,26 @@ function initOptions() {
   });
 }
 
-function setCardLayout(layout) {
-  cardLayout = layout;
-  document.getElementById('layout-grid-btn').classList.toggle('active', layout === 'grid');
-  document.getElementById('layout-vertical-btn').classList.toggle('active', layout === 'vertical');
-  renderPreview();
+// The On/Off choices. `base` is the button-id prefix (`${base}-on-btn` / `-off-btn`),
+// `set` writes the matching state variable, and `preview: false` marks the one
+// option (trim) that only changes the generated HTML, never the Preview tab.
+// Key order is the order stored choices are applied in.
+const TOGGLES = {
+  images:   { base: 'images', set: v => { showImages = v; } },
+  endDates: { base: 'end',    set: v => { showEndDates = v; } },
+  trim:     { base: 'trim',   set: v => { trimLong = v; }, preview: false },
+  bar:      { base: 'cp-bar', set: v => { cpBar = v; } },
+  wasPrice: { base: 'was',    set: v => { showWasPrice = v; } },
+  metaLine: { base: 'meta',   set: v => { showMetaLine = v; } },
+  resize:   { base: 'resize', set: v => { resizeImages = v; } },
+  details:  { base: 'details', set: v => { showDetails = v; } },
+};
+
+function setToggle(key, on) {
+  const t = TOGGLES[key];
+  t.set(on);
+  markOnOff(t.base, on);
+  if (t.preview !== false) renderPreview();
   renderHTMLOut();
   saveOptions();
 }
@@ -1078,73 +1083,12 @@ function setCardStyle(style) {
   OPTION_STYLES.forEach(k =>
     document.getElementById('style-' + k + '-btn').classList.toggle('active', k === style)
   );
-  const rowStyle = style === 'standard' || style === 'pick' || style === 'table'; // the row-style cards have the Details and image-resize options
   // Creator Pick has its own options (page script bar) and a different default
   // button wording, so the table and bar need a redraw too.
   document.getElementById('pick-options').style.display = style === 'pick' ? 'flex' : 'none';
-  document.getElementById('details-bar').style.display = rowStyle ? 'flex' : 'none';
-  document.getElementById('resize-opts').style.display = rowStyle ? 'contents' : 'none';
   document.getElementById('trim-opts').style.display = style === 'standard' ? 'contents' : 'none';
   document.getElementById('table-opts').style.display = style === 'table' ? 'contents' : 'none';
-  // The row-style cards are always one per row in the plain container, so the
-  // Grid/Vertical choice only applies to Classic and Compact.
-  document.getElementById('layout-bar').style.display = rowStyle ? 'none' : '';
   renderOffers();
-  renderPreview();
-  renderHTMLOut();
-  saveOptions();
-}
-
-function setShowDetails(on) {
-  showDetails = on;
-  markOnOff('details', on);
-  renderPreview();
-  renderHTMLOut();
-  saveOptions();
-}
-
-function setTrimLong(on) {
-  trimLong = on;
-  markOnOff('trim', on);
-  renderHTMLOut();
-  saveOptions();
-}
-
-function setCpBar(on) {
-  cpBar = on;
-  markOnOff('cp-bar', on);
-  renderPreview();
-  renderHTMLOut();
-  saveOptions();
-}
-
-function setShowEndDates(on) {
-  showEndDates = on;
-  markOnOff('end', on);
-  renderPreview();
-  renderHTMLOut();
-  saveOptions();
-}
-
-function setShowWasPrice(on) {
-  showWasPrice = on;
-  markOnOff('was', on);
-  renderPreview();
-  renderHTMLOut();
-  saveOptions();
-}
-
-function setShowMetaLine(on) {
-  showMetaLine = on;
-  markOnOff('meta', on);
-  renderPreview();
-  renderHTMLOut();
-  saveOptions();
-}
-
-function setResizeImages(on) {
-  resizeImages = on;
-  markOnOff('resize', on);
   renderPreview();
   renderHTMLOut();
   saveOptions();
@@ -1156,14 +1100,6 @@ function toggleHideEnd(id) {
   renderOffers();
   renderPreview();
   renderHTMLOut();
-}
-
-function setShowImages(on) {
-  showImages = on;
-  markOnOff('images', on);
-  renderPreview();
-  renderHTMLOut();
-  saveOptions();
 }
 
 function sortOffers(direction) {
@@ -1290,43 +1226,16 @@ function renderPreview() {
     return;
   }
 
+  // Standard and Creator Pick: show the real generated card (same markup the
+  // HTML tab emits, minus tracking attributes) on a white tile, since its
+  // colors are chosen for the site's white page. The Creator Pick page script
+  // doesn't run here, so long quotes show in full and there is no sort bar:
+  // both only exist on the published page.
   container.innerHTML = offers.map(o => {
-    // Standard and Creator Pick: show the real generated card (same markup the
-    // HTML tab emits, minus tracking attributes) on a white tile, since its
-    // colors are chosen for the site's white page. The Creator Pick page script
-    // doesn't run here, so long quotes show in full and there is no sort bar:
-    // both only exist on the published page.
-    if (cardStyle === 'standard' || cardStyle === 'pick') {
-      const card = cardStyle === 'pick' ? pickCardHTML(o, '') : standardCardHTML(o, '');
-      return `<div class="card-wrap">
+    const card = cardStyle === 'pick' ? pickCardHTML(o, '') : standardCardHTML(o, '');
+    return `<div class="card-wrap">
       <div class="card-id">${o.id} <button class="danger-text" data-action="remove" data-id="${o.id}">Remove</button></div>
       <div class="html-preview">${card}</div>
-    </div>`;
-    }
-    const url = o.monetizedUrl || o.landingUrl || '#';
-    const imgHtml = o.imageUrl
-      ? `<img src="${esc(o.imageUrl)}" alt="${esc(o.title)}">`
-      : `<div class="no-img">no image</div>`;
-    const compact = cardStyle === 'compact';
-    const imgCol = showImages ? `<div class="card-img-col"><a href="${esc(url)}" target="_blank">${imgHtml}</a></div>` : '';
-    const headline = compact
-      ? `<h3 class="card-h3 card-h3-compact"><a href="${esc(url)}" target="_blank">${esc(compactHeadlineText(o.title, o.callout))}</a></h3>`
-      : `<h3 class="card-h3"><a href="${esc(url)}" target="_blank">${esc(o.title)}</a></h3>
-          <div class="card-price">${esc(o.callout)}</div>`;
-    const cta = `<div class="card-cta-wrap">
-            <a href="${esc(url)}" target="_blank" class="card-cta">${esc(ctaTextFor(o))}</a>
-            <button class="danger-text" data-action="remove" data-id="${o.id}" style="flex-shrink:0;">Remove</button>
-          </div>`;
-    const desc = `<div class="card-desc">${o.valueStatement || ''}</div>`;
-    return `<div class="card-wrap">
-      <div class="card-id">${o.id}</div>
-      <div class="card-preview">
-        ${imgCol}
-        <div class="card-content-col">
-          ${headline}
-          ${compact ? cta + desc : desc + cta}
-        </div>
-      </div>
     </div>`;
   }).join('');
   // The sidebar must never navigate to a card's link (that would lose the
@@ -1386,7 +1295,7 @@ function buildDataIref(blogContentId, legacyId, linkType) {
 function findCardLinks(cardEl) {
   const h3 = cardEl.querySelector('h3');
   const title = h3 ? h3.querySelector('a') : null;
-  const button = cardEl.querySelector('.' + PROC_TARGET_CLASS);
+  const button = cardEl.querySelector('.' + CTA_CLASS);
   const image = Array.from(cardEl.querySelectorAll('a')).find(a =>
     !(h3 && h3.contains(a)) && a !== button && !a.closest('.bu-content, .cp-quote')
   ) || null;
@@ -1396,8 +1305,8 @@ function findCardLinks(cardEl) {
   return { image, title, button, creators };
 }
 
-// Headline text without the inline callout — compact-style cards fold the
-// callout into the headline link (see generateHTML()), so the raw h3 text
+// Headline text without the inline callout — Table rows and older cards
+// fold the callout into the headline link, so the raw h3 text
 // would read "Title for $33" instead of the offer's actual title.
 function cardTitleText(h3) {
   const clone = h3.cloneNode(true);
@@ -1408,7 +1317,7 @@ function cardTitleText(h3) {
   return clone.textContent.replace(/\s+/g, ' ').trim();
 }
 
-// Callout text, minus the "for"/dash connector compact-style cards include
+// Callout text, minus the "for"/dash connector the folded-in headline form includes
 // inside the callout span.
 function cardCalloutText(priceEl) {
   if (!priceEl) return '';
@@ -1441,7 +1350,7 @@ function analyzeIrefTags(imageLinkEl, titleLinkEl, ctaLinkEl, creatorLinkEls = [
 // "for" only reads right after a plain price ("$33"); anything else — "50%
 // off", "$20 off", "Free", "from $19" — gets a dash instead ("Title for 50%
 // off" would be nonsense). Empty callout adds nothing.
-function compactCalloutConnector(callout) {
+function calloutConnector(callout) {
   const c = (callout || '').trim();
   if (!c) return '';
   return /^\$/.test(c) && !/%|\boff\b/i.test(c) ? 'for' : '–';
@@ -1456,7 +1365,7 @@ function compactCalloutConnector(callout) {
 // headline. Anything else falls back to the "for"/dash suffix.
 const PROMO_PHRASE_PATTERN = /\b(?:promo|coupon|discount)(?:\s+code)?s?\b/i;
 
-function compactHeadlineParts(title, callout) {
+function headlineParts(title, callout) {
   const c = (callout || '').trim();
   if (!c) return { before: title, callout: '', after: '', connector: '' };
   if (/%|\boff\b/i.test(c)) {
@@ -1470,24 +1379,7 @@ function compactHeadlineParts(title, callout) {
       };
     }
   }
-  return { before: title, callout: c, after: '', connector: compactCalloutConnector(c) };
-}
-
-// Inner HTML of the compact headline link. The callout stays in a
-// .content-call-out span either way so the Article tab can find/strip it.
-function compactHeadlineHTML(title, callout) {
-  const p = compactHeadlineParts(title, callout);
-  if (!p.callout) return p.before;
-  const span = txt => `<span class="content-call-out" style="font: inherit; color: inherit;">${txt}</span>`;
-  return p.after
-    ? `${p.before}${span(` ${p.callout} `)}${p.after}`
-    : `${p.before}${span(` ${p.connector} ${p.callout}`)}`;
-}
-
-function compactHeadlineText(title, callout) {
-  const p = compactHeadlineParts(title, callout);
-  if (!p.callout) return p.before;
-  return p.after ? `${p.before} ${p.callout} ${p.after}` : `${p.before} ${p.connector} ${p.callout}`;
+  return { before: title, callout: c, after: '', connector: calloutConnector(c) };
 }
 
 /* ─── Row-style cards: Standard and Creator Pick ──────────────────────────
@@ -1531,7 +1423,7 @@ const SR_ONLY_STYLE = 'position: absolute; width: 1px; height: 1px; overflow: hi
 
 // Button wording: a single priced product reads "Buy Now"; a sale event or
 // anything without a real price reads "Shop Now". Applies to the Standard and
-// Creator Pick styles (Compact keeps "Buy Now"), and only until someone types
+// Creator Pick styles, and only until someone types
 // their own text in the table.
 function ctaTextFor(o, style = cardStyle) {
   if (o.ctaText) return o.ctaText;
@@ -1747,7 +1639,7 @@ function cpBarSlotHTML() {
  * only "Offer" when they wrap.
  *
  * Each row is still a .bu-card with data-offer-id, an h3 title link, a
- * .content-call-out span (the discount is folded into the headline, as in Compact),
+ * .content-call-out span (the discount is folded into the headline),
  * a .btn-cta button and, in the optional expandable Details, a .bu-content
  * .bu-is-flex-grow-1 block, so the Article tab (expirations, flags, reorder, iref
  * audit and fix) treats a row like any other card. The one page script copies a
@@ -1809,7 +1701,7 @@ function tableRowHTML(o, blogContentId, ctx) {
 
   // Headline with the discount folded in ("AliExpress $3 off $15 Promo Code"),
   // the discount in bold. The span keeps .content-call-out for the Article tab.
-  const hp = compactHeadlineParts(o.title, o.callout);
+  const hp = headlineParts(o.title, o.callout);
   const span = txt => `<span class="content-call-out" style="font: inherit; font-weight: 700; color: inherit;">${escText(txt)}</span>`;
   const headline = !hp.callout ? escText(hp.before)
     : hp.after ? `${escText(hp.before)}${span(` ${hp.callout} `)}${escText(hp.after)}`
@@ -2167,77 +2059,6 @@ function tableCopyScript() {
 }
 const TABLE_SCRIPT = '(' + tableCopyScript.toString() + ')();';
 
-// Classic (the original card generator) and Compact (experimental): the markup
-// exactly as it was before the row-style redesign, kept as a selectable fallback
-// in case the new Standard card is not wanted. Image-and-text columns use the
-// site's Bulma column classes. Nothing here is hardened or resized on purpose: it
-// is the original behavior, byte for byte, which is also why the body below keeps
-// its original indentation (the whitespace inside the template strings is part of
-// the generated HTML). `compact` folds the callout into the headline link as one
-// line ("Title for $33") at a fixed size matching dealnews.com's own deal card
-// headlines and moves the button up under it; the callout span keeps the
-// .content-call-out class so the Article tab can still find it, but resets
-// font/color (that class and .price carry large, green, condensed-font styling
-// on the live site).
-function legacyCardHTML(o, blogContentId, compact) {
-    const href    = o.monetizedUrl || o.landingUrl || '';
-    const landing = o.landingUrl || href;
-    const v       = o.vendor || '0';
-    const t       = o.title.replace(/"/g, '&quot;');
-    const img     = o.imageUrl
-      ? `<img src="${o.imageUrl}" alt="${t}" style="height: 100%; max-width: 100%; object-fit: contain;">`
-      : '';
-    // Already-safe HTML from dastNodeToHTML() (lists/links preserved, all
-    // leaf text pre-escaped) — do not escape again here, that would turn the
-    // real <ul>/<a> tags into visible text instead of rendering them.
-    const vs = o.valueStatement || '';
-    const irefImage  = buildDataIref(blogContentId, o.legacyId, 'image');
-    const irefTitle  = buildDataIref(blogContentId, o.legacyId, 'title');
-    const irefButton = buildDataIref(blogContentId, o.legacyId, 'button');
-    const imageCol = showImages ? `            <div class="bu-column bu-is-full-tablet bu-is-one-third-desktop bu-is-one-fifth-widescreen bu-is-flex bu-is-justify-content-center" style="height: 200px; width: 200px; margin: auto;">
-              <a href="${href}" landing_url="${landing}" vendor="${v}" brand="0" category="0" title="${t}"${irefImage}>
-                ${img}
-              </a>
-            </div>
-` : '';
-    const descBlock = `              <div class="bu-content bu-is-flex-grow-1">${vs}</div>`;
-    const ctaBlock = `              <div class="bu-content bu-ml-0 ${compact ? 'bu-mb-4' : 'bu-mb-0'} bu-is-flex-touch bu-is-justify-content-center">
-                <a class="btn btn-cta bu-m-0" href="${href}" landing_url="${landing}" vendor="${v}" brand="0" category="0" title="${t}"${irefButton}>${o.ctaText || 'Buy Now'}</a>
-              </div>`;
-    // Standard: headline, then callout on its own line, description, button.
-    // Compact (experimental): callout folds into the headline link as one
-    // line ("Title for $33") at a fixed size matching dealnews.com's own deal
-    // card headlines, and the button moves up into the callout's old slot.
-    // The callout span keeps the .content-call-out class so the Article tab
-    // can still find it, but resets font/color — that class (and .price)
-    // carry large, green, condensed-font styling on the live site.
-    const textBlocks = compact
-      ? `              <h3 class="bu-mb-2" style="font-size: 24px; font-weight: 400; line-height: 32px;">
-                <a href="${href}" landing_url="${landing}" vendor="${v}" brand="0" category="0" title="${t}"${irefTitle}>
-                  ${compactHeadlineHTML(o.title, o.callout)}
-                </a>
-              </h3>
-${ctaBlock}
-${descBlock}`
-      : `              <h3 class="bu-is-4 bu-mb-2">
-                <a href="${href}" landing_url="${landing}" vendor="${v}" brand="0" category="0" title="${t}"${irefTitle}>
-                  ${o.title}
-                </a>
-              </h3>
-              <span class="price content-call-out bu-is-5 bu-mb-4">${o.callout}</span>
-${descBlock}
-${ctaBlock}`;
-    return `      <div class="bu-card shadow-depth-0" data-offer-id="${o.id}">
-        <div class="bu-card-content">
-          <div class="bu-columns">
-${imageCol}            <div class="bu-column bu-is-flex bu-is-flex-direction-column" style="min-width: 150px;">
-${textBlocks}
-            </div>
-          </div>
-        </div>
-      </div>`;
-}
-
 function generateHTML() {
   const blogContentId = document.getElementById('blog-content-id').value.trim();
   if (cardStyle === 'table') return tableHTML(blogContentId);
@@ -2248,24 +2069,11 @@ function generateHTML() {
     // The sort bar's slot goes first inside the list, only when the bar is on.
     return `<div id="custom-offers-list" class="bu-vertical-offers cp-list${cpBar ? ' cp-sort' : ''}">\n${cpBar ? cpBarSlotHTML() : ''}${cards}\n    </div>\n<script>\n${CARD_PAGE_SCRIPT}\n</script>`;
   }
-  const cards = offers.map(o => {
-    if (cardStyle === 'standard') return standardCardHTML(o, blogContentId);
-    return legacyCardHTML(o, blogContentId, cardStyle === 'compact');
-  }).join('\n');
-  // Grid mode wraps cards in Bulma-style columns for a multi-column layout on the
-  // live site; vertical mode omits those classes so each full-width .bu-card just
-  // stacks in normal block flow, one per row. The Standard card is always vertical:
-  // the Bulma container has -10.5px side margins that the old Classic card hid
-  // behind its own padding, but a row card has none, so in Grid mode its content
-  // sat 10.5px closer to both edges than the Creator Pick card's (image 2px from
-  // the edge instead of 12px) and no longer lined up with the page text.
-  const containerClass = (cardStyle === 'standard' || cardLayout === 'vertical')
-    ? 'bu-vertical-offers'
-    : 'bu-columns bu-is-multiline bu-is-3';
-  // Standard cards trim long value statements with the shared "more" script (when
-  // Trim is on); Classic and Compact have nothing to trim.
-  const script = (cardStyle === 'standard' && trimLong && offers.some(o => o.valueStatement)) ? `\n<script>\n${CARD_MORE_SCRIPT}\n</script>` : '';
-  return `<div id="custom-offers-list" class="${containerClass}">\n${cards}\n    </div>${script}`;
+  // Standard: row cards, always in the plain vertical container (one per row).
+  // Trimming long value statements uses the shared "more" script (when Trim is on).
+  const cards = offers.map(o => standardCardHTML(o, blogContentId)).join('\n');
+  const script = (trimLong && offers.some(o => o.valueStatement)) ? `\n<script>\n${CARD_MORE_SCRIPT}\n</script>` : '';
+  return `<div id="custom-offers-list" class="bu-vertical-offers">\n${cards}\n    </div>${script}`;
 }
 
 function renderHTMLOut() {
@@ -2294,7 +2102,7 @@ function copyHTML() {
   });
 }
 
-/* ─── Deal Processor ─── */
+/* ─── CTA button text ─── */
 // Sets a button's text. Buttons from the row-style card generators carry an
 // aria-label ("Buy Now: {title}"); it is kept in step with the visible text so
 // the accessible name never contradicts what is shown (e.g. an expired card
@@ -2305,71 +2113,6 @@ function setCtaText(el, text) {
     const title = el.getAttribute('title') || '';
     el.setAttribute('aria-label', title ? `${text}: ${title}` : text);
   }
-}
-
-function processHTML() {
-  const raw     = document.getElementById('proc-htmlInput').value.trim();
-  const newText = document.getElementById('proc-btnText').value.trim();
-  if (!raw)     { alert('Please paste some HTML first.'); return; }
-  if (!newText) { alert('Please enter new button text.'); return; }
-
-  const trackingMatches = findTrackingLinkMatches(raw);
-  renderTrackingLinkBanner('proc', trackingMatches);
-  if (trackingMatches.length) {
-    logChange(
-      'Processor',
-      `Found ${trackingMatches.length} tracking URL${trackingMatches.length !== 1 ? 's' : ''} in pasted HTML`,
-      trackingMatches
-    );
-  }
-
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(raw, 'text/html');
-  // Match on the single identifying class token rather than the full class
-  // string — the exact utility classes riding along with it (margin/flex
-  // modifiers) have changed over time, and pasted HTML may be from an older
-  // or newer generation of cards. Matching by token keeps this working
-  // across all of them instead of silently finding nothing.
-  const matches = Array.from(doc.querySelectorAll('.' + PROC_TARGET_CLASS));
-
-  // Capture each button's existing text before overwriting it, so the
-  // change log can show a real before → after rather than just a count.
-  const changes = matches.map(el => ({ before: el.textContent.trim(), after: newText }));
-  matches.forEach(el => setCtaText(el, newText));
-  document.getElementById('proc-tallyNum').textContent = matches.length;
-  document.getElementById('proc-outputArea').value = doc.body.innerHTML;
-
-  const copyBtn = document.getElementById('proc-copyBtn');
-  copyBtn.style.display = matches.length > 0 ? 'inline-block' : 'none';
-
-  if (matches.length === 0) {
-    alert('No matching buttons found. Make sure the HTML contains elements with class:\n"' + PROC_TARGET_CLASS + '"');
-    logChange('Processor', `No buttons matched class ".${PROC_TARGET_CLASS}" — nothing changed.`);
-  } else {
-    logChange(
-      'Processor',
-      `Retexted ${matches.length} button${matches.length !== 1 ? 's' : ''} to "${newText}"`,
-      changes.map((c, i) => `Button ${i + 1}: "${c.before}" → "${c.after}"`)
-    );
-  }
-}
-
-function copyProcessorOutput() {
-  const val = document.getElementById('proc-outputArea').value;
-  if (!val) return;
-  navigator.clipboard.writeText(val).then(() => {
-    const btn = document.getElementById('proc-copyBtn');
-    const orig = btn.textContent;
-    btn.textContent = '✓ Copied!';
-    setTimeout(() => { btn.textContent = orig; }, 2000);
-  });
-}
-
-function clearProcessor() {
-  document.getElementById('proc-htmlInput').value = '';
-  document.getElementById('proc-outputArea').value = '';
-  document.getElementById('proc-tallyNum').textContent = '—';
-  document.getElementById('proc-copyBtn').style.display = 'none';
 }
 
 /* ─── Article tab ─── */
@@ -2504,7 +2247,7 @@ function parseAndDisplayCards(html) {
   articleCards = cardEls.map((el, i) => {
     const h3 = el.querySelector('h3');
     const firstLink = el.querySelector('a');
-    const ctaEl = el.querySelector('.' + PROC_TARGET_CLASS);
+    const ctaEl = el.querySelector('.' + CTA_CLASS);
     // Fallback selectors below (`.price`, plain `p`) matter specifically for
     // older cards predating this template — see "Article visual preview" in
     // CLAUDE.md. Missing any of these just means a blank field, not a parse
@@ -2562,7 +2305,7 @@ function refreshArticleCardFields() {
     if (!el) return;
     const h3 = el.querySelector('h3');
     const firstLink = el.querySelector('a');
-    const ctaEl = el.querySelector('.' + PROC_TARGET_CLASS);
+    const ctaEl = el.querySelector('.' + CTA_CLASS);
     const imgEl = el.querySelector('img');
     const priceEl = el.querySelector('.content-call-out') || el.querySelector('.price');
     // Matched by class token, not tag name — generateHTML() emits this as a
@@ -3038,35 +2781,12 @@ function moveArticleCard(cardIndex, rawVal) {
   renderArticleCards();
 }
 
-let articleDragSrcIndex = null;
-
 function initArticleDrag() {
-  const items = document.querySelectorAll('#article-card-list li[draggable]');
-  items.forEach(li => {
-    li.addEventListener('dragstart', e => {
-      articleDragSrcIndex = parseInt(li.dataset.index);
-      li.classList.add('dragging');
-      e.dataTransfer.effectAllowed = 'move';
-    });
-    li.addEventListener('dragend', () => {
-      items.forEach(i => i.classList.remove('dragging', 'drag-over'));
-    });
-    li.addEventListener('dragover', e => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      items.forEach(i => i.classList.remove('drag-over'));
-      li.classList.add('drag-over');
-    });
-    li.addEventListener('drop', e => {
-      e.preventDefault();
-      const targetIndex = parseInt(li.dataset.index);
-      if (articleDragSrcIndex === null || articleDragSrcIndex === targetIndex) return;
-      const [item] = articleCards.splice(articleDragSrcIndex, 1);
-      articleCards.splice(targetIndex, 0, item);
-      articleDragSrcIndex = null;
-      renderArticleCards();
-    });
-  });
+  initDragList(
+    document.querySelectorAll('#article-card-list li[draggable]'),
+    () => true,
+    (from, to) => { articleCards.splice(to, 0, articleCards.splice(from, 1)[0]); renderArticleCards(); }
+  );
 }
 
 function badgeClassForStatus(card) {
@@ -3454,7 +3174,7 @@ function removeAndRegenerate() {
     if (!toMoveToExpired.has(c.index)) return;
     const el = cardEls[c.index];
     if (!el) return;
-    const ctaEl = el.querySelector('.' + PROC_TARGET_CLASS);
+    const ctaEl = el.querySelector('.' + CTA_CLASS);
     if (ctaEl) setCtaText(ctaEl, EXPIRED_GROUP_CTA_TEXT);
     expiredContainer.insertBefore(el, anchor);
     movedCards.push(c);
@@ -3588,41 +3308,46 @@ function copyRegenHTML() {
   });
 }
 
-/* ─── Drag to reorder ─── */
-let dragSrcIndex = null;
-
-function initDrag() {
-  const rows = document.querySelectorAll('#offers-tbody tr[draggable]');
-  rows.forEach(row => {
-    row.addEventListener('dragstart', e => {
-      const idx = parseInt(row.dataset.index);
-      if (offers[idx]?.locked) { e.preventDefault(); return; }
-      dragSrcIndex = idx;
-      row.classList.add('dragging');
+/* ─── Drag to reorder ───
+ * One shared handler for the Configure offers table and the Article card list.
+ * `els` are the draggable rows (each has data-index), `canMove(index)` says
+ * whether a row may be picked up or dropped on, and `move(from, to)` does the
+ * reorder and re-renders. */
+function initDragList(els, canMove, move) {
+  let srcIndex = null;
+  const clearMarks = () => els.forEach(r => r.classList.remove('dragging', 'drag-over'));
+  els.forEach(el => {
+    el.addEventListener('dragstart', e => {
+      const idx = parseInt(el.dataset.index);
+      if (!canMove(idx)) { e.preventDefault(); return; }
+      srcIndex = idx;
+      el.classList.add('dragging');
       e.dataTransfer.effectAllowed = 'move';
     });
-    row.addEventListener('dragend', () => {
-      rows.forEach(r => r.classList.remove('dragging', 'drag-over'));
-    });
-    row.addEventListener('dragover', e => {
-      const targetIndex = parseInt(row.dataset.index);
-      if (offers[targetIndex]?.locked) return;
+    el.addEventListener('dragend', clearMarks);
+    el.addEventListener('dragover', e => {
+      if (!canMove(parseInt(el.dataset.index))) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
-      rows.forEach(r => r.classList.remove('drag-over'));
-      row.classList.add('drag-over');
+      els.forEach(r => r.classList.remove('drag-over'));
+      el.classList.add('drag-over');
     });
-    row.addEventListener('drop', e => {
+    el.addEventListener('drop', e => {
       e.preventDefault();
-      const targetIndex = parseInt(row.dataset.index);
-      if (dragSrcIndex === null || dragSrcIndex === targetIndex) return;
-      if (offers[targetIndex]?.locked) return;
-      const moved = offers.splice(dragSrcIndex, 1)[0];
-      offers.splice(targetIndex, 0, moved);
-      dragSrcIndex = null;
-      renderOffers();
+      const target = parseInt(el.dataset.index);
+      if (srcIndex === null || srcIndex === target || !canMove(target)) return;
+      move(srcIndex, target);
+      srcIndex = null;
     });
   });
+}
+
+function initDrag() {
+  initDragList(
+    document.querySelectorAll('#offers-tbody tr[draggable]'),
+    idx => !offers[idx]?.locked,
+    (from, to) => { offers.splice(to, 0, offers.splice(from, 1)[0]); renderOffers(); }
+  );
 }
 
 /* ─── Daily counter ───
@@ -4082,7 +3807,7 @@ function renderLinks() {
   linksRows.forEach((row, i) => {
     const r = row.res;
     const card = document.createElement('div');
-    card.className = 'proc-card links-row' + (r && r.ok ? ' ok' : (r ? ' bad' : ''));
+    card.className = 'tool-card links-row' + (r && r.ok ? ' ok' : (r ? ' bad' : ''));
 
     const head = document.createElement('div');
     head.className = 'links-row-head';
@@ -4267,32 +3992,16 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('sort-desc-btn').addEventListener('click', () => sortOffers('desc'));
   document.getElementById('sort-auto-btn').addEventListener('click', () => sortOffers('auto'));
   document.getElementById('remove-all-btn').addEventListener('click', removeAllOffers);
-  document.getElementById('layout-grid-btn').addEventListener('click', () => setCardLayout('grid'));
-  document.getElementById('layout-vertical-btn').addEventListener('click', () => setCardLayout('vertical'));
   document.getElementById('style-standard-btn').addEventListener('click', () => setCardStyle('standard'));
-  document.getElementById('style-classic-btn').addEventListener('click', () => setCardStyle('classic'));
-  document.getElementById('style-compact-btn').addEventListener('click', () => setCardStyle('compact'));
   document.getElementById('style-pick-btn').addEventListener('click', () => setCardStyle('pick'));
   document.getElementById('style-table-btn').addEventListener('click', () => setCardStyle('table'));
-  document.getElementById('details-on-btn').addEventListener('click', () => setShowDetails(true));
-  document.getElementById('details-off-btn').addEventListener('click', () => setShowDetails(false));
-  document.getElementById('cp-bar-on-btn').addEventListener('click', () => setCpBar(true));
-  document.getElementById('cp-bar-off-btn').addEventListener('click', () => setCpBar(false));
-  document.getElementById('end-on-btn').addEventListener('click', () => setShowEndDates(true));
-  document.getElementById('end-off-btn').addEventListener('click', () => setShowEndDates(false));
-  document.getElementById('was-on-btn').addEventListener('click', () => setShowWasPrice(true));
-  document.getElementById('was-off-btn').addEventListener('click', () => setShowWasPrice(false));
-  document.getElementById('meta-on-btn').addEventListener('click', () => setShowMetaLine(true));
-  document.getElementById('meta-off-btn').addEventListener('click', () => setShowMetaLine(false));
-  document.getElementById('resize-on-btn').addEventListener('click', () => setResizeImages(true));
-  document.getElementById('resize-off-btn').addEventListener('click', () => setResizeImages(false));
+  Object.entries(TOGGLES).forEach(([key, t]) => {
+    document.getElementById(`${t.base}-on-btn`).addEventListener('click', () => setToggle(key, true));
+    document.getElementById(`${t.base}-off-btn`).addEventListener('click', () => setToggle(key, false));
+  });
   document.getElementById('remember-on-btn').addEventListener('click', () => setRememberOptions(true));
   document.getElementById('remember-off-btn').addEventListener('click', () => setRememberOptions(false));
   document.getElementById('options-reset-btn').addEventListener('click', resetOptions);
-  document.getElementById('trim-on-btn').addEventListener('click', () => setTrimLong(true));
-  document.getElementById('trim-off-btn').addEventListener('click', () => setTrimLong(false));
-  document.getElementById('images-on-btn').addEventListener('click', () => setShowImages(true));
-  document.getElementById('images-off-btn').addEventListener('click', () => setShowImages(false));
 
   // Offers table — event delegation
   const tbody = document.getElementById('offers-tbody');
@@ -4330,11 +4039,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('copy-btn').addEventListener('click',   copyHTML);
   document.getElementById('copy-btn-2').addEventListener('click', copyHTML);
   document.getElementById('view-html-btn').addEventListener('click', () => setSubTab('html'));
-
-  // Deal Processor
-  document.getElementById('proc-process-btn').addEventListener('click', processHTML);
-  document.getElementById('proc-clear-btn').addEventListener('click',   clearProcessor);
-  document.getElementById('proc-copyBtn').addEventListener('click',     copyProcessorOutput);
 
   // Article
   document.getElementById('diag-btn').addEventListener('click', async () => {

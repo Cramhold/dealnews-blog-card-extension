@@ -95,69 +95,6 @@ function getEditorHTML(editorInfo) {
   return null;
 }
 
-function setEditorHTML(editorInfo, html) {
-  if (!editorInfo) return false;
-
-  if (editorInfo.source === 'codemirror') {
-    const el = editorInfo.id ? document.getElementById(editorInfo.id) : null;
-    if (el && el.CodeMirror) {
-      el.CodeMirror.setValue(html);
-      el.CodeMirror.save(); // syncs value back to the underlying textarea
-      return true;
-    }
-    return false;
-  }
-
-  if (editorInfo.source === 'tinymce' && window.tinymce && tinymce.activeEditor) {
-    const editor = tinymce.activeEditor;
-    editor.setContent(html);
-    // Mark editor dirty and notify the CMS that content changed
-    editor.fire('change');
-    editor.fire('input');
-    try { editor.undoManager.add(); } catch (_) {}
-    return true;
-  }
-
-  if (editorInfo.source === 'ckeditor4' && window.CKEDITOR && editorInfo.id && CKEDITOR.instances[editorInfo.id]) {
-    const editor = CKEDITOR.instances[editorInfo.id];
-    editor.setData(html, {
-      callback: () => { editor.fire('change'); }
-    });
-    return true;
-  }
-
-  if (editorInfo.source === 'textarea') {
-    const el = editorInfo.id
-      ? (document.getElementById(editorInfo.id) || document.querySelector(`textarea[name="${editorInfo.id}"]`))
-      : document.querySelector('textarea');
-    if (el) {
-      // Use the native value setter so React/Vue/etc. pick up the change
-      const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
-      if (nativeSetter) nativeSetter.call(el, html);
-      else el.value = html;
-      el.dispatchEvent(new Event('input',  { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    }
-    return false;
-  }
-
-  if (editorInfo.source === 'contenteditable') {
-    const el = editorInfo.id
-      ? document.getElementById(editorInfo.id)
-      : document.querySelector('[contenteditable="true"]');
-    if (el) {
-      el.innerHTML = html;
-      el.dispatchEvent(new Event('input',  { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    }
-    return false;
-  }
-
-  return false;
-}
-
 let cachedEditorInfo = null;
 
 function getDiagnostics() {
@@ -227,19 +164,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       return true;
     }
     sendResponse({ html, source: cachedEditorInfo.source, editorId: cachedEditorInfo.id });
-    return true;
-  }
-
-  if (message.type === 'SET_ARTICLE_HTML') {
-    const editorInfo = message.selector
-      ? detectEditor(message.selector)
-      : (cachedEditorInfo || detectEditor(null));
-    if (!editorInfo) {
-      sendResponse({ error: 'No editor detected on this page' });
-      return true;
-    }
-    const ok = setEditorHTML(editorInfo, message.html);
-    sendResponse(ok ? { ok: true } : { error: 'Failed to write to editor' });
     return true;
   }
 

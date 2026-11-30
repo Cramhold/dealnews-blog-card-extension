@@ -1,12 +1,11 @@
 {
   "manifest_version": 3,
   "name": "DealNews Blog Card Editor",
-  "version": "2.39.2",
+  "version": "2.41.0",
   "description": "Sidebar tool for generating deal cards and managing expired deals in longform articles.",
   "permissions": [
     "sidePanel",
     "activeTab",
-    "scripting",
     "storage",
     "tabs"
   ],

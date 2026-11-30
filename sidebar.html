@@ -54,12 +54,11 @@
   <!-- Tabs -->
   <div class="tabs">
     <button class="tab active" id="tab-configure" data-tab="configure">Configure</button>
-    <button class="tab" id="tab-processor" data-tab="processor">Processor</button>
     <button class="tab" id="tab-article"   data-tab="article">Article</button>
     <button class="tab" id="tab-links"     data-tab="links">Links</button>
   </div>
 
-  <!-- Change Log — records what the Processor and Article tabs actually did to HTML -->
+  <!-- Change Log — records what the Article tab actually did to HTML -->
   <div class="change-log-wrap">
     <button class="change-log-toggle" id="change-log-toggle">
       <span class="change-log-caret">▸</span>
@@ -158,16 +157,9 @@
           <span id="offer-count" style="margin-left:auto;font-size:11px;color:var(--text-muted);"></span>
           <button class="danger-text" id="remove-all-btn">Remove All</button>
         </div>
-        <div class="sort-bar" id="layout-bar" style="display:none;">
-          <span class="sort-bar-label">Layout</span>
-          <button class="sort-btn active" id="layout-grid-btn" title="Multi-column grid (default)">Grid</button>
-          <button class="sort-btn" id="layout-vertical-btn" title="Single-column vertical stack">Vertical</button>
-        </div>
         <div class="sort-bar">
           <span class="sort-bar-label">Style</span>
           <button class="sort-btn active" id="style-standard-btn" title="Image, headline, price, store/shipping, description, button in one row. No creator, no sort bar.">Standard</button>
-          <button class="sort-btn" id="style-classic-btn" title="The original card, kept as a fallback: image column on the left, headline, callout on its own line, description, button.">Classic (original)</button>
-          <button class="sort-btn" id="style-compact-btn" title="The promo-code card: callout folded into the headline, button centered under it, then the description. Used with Images Off, as on the AliExpress promo codes page.">Compact (experimental)</button>
           <button class="sort-btn" id="style-pick-btn" title="Creator Pick cards: creator face + name, headline, price, store/shipping, 'Why I picked it' quote. Always one card per row.">Creator Pick</button>
           <button class="sort-btn" id="style-table-btn" title="One compact row per offer under a header row: headline with the discount, promo code (tap to copy), button. For pages with many similar offers, such as promo codes.">Table</button>
         </div>
@@ -212,9 +204,9 @@
         <div class="sort-bar">
           <span class="sort-bar-label">Settings</span>
           <span class="sort-bar-sub">Remember my choices</span>
-          <button class="sort-btn active" id="remember-on-btn" title="Keep Style, Layout and the On/Off choices when the panel is reopened">On</button>
+          <button class="sort-btn active" id="remember-on-btn" title="Keep Style and the On/Off choices when the panel is reopened">On</button>
           <button class="sort-btn" id="remember-off-btn" title="Start from the defaults every time (stored choices are cleared)">Off</button>
-          <button class="small" id="options-reset-btn" title="Put Style, Layout and every On/Off choice back to the defaults">Reset to defaults</button>
+          <button class="small" id="options-reset-btn" title="Put Style and every On/Off choice back to the defaults">Reset to defaults</button>
         </div>
       </div>
 
@@ -268,67 +260,31 @@
 
   </div><!-- /pane-configure -->
 
-  <!-- ── Deal Processor ── -->
-  <div class="pane" id="pane-processor">
-    <p class="processor-desc">Paste raw deal HTML and swap all CTA button text at once.</p>
-
-    <div class="proc-card">
-      <label class="proc-label">Raw HTML Input</label>
-      <textarea id="proc-htmlInput" rows="7" placeholder="Paste your raw HTML here…"></textarea>
-    </div>
-
-    <div class="tracking-banner" id="proc-tracking-banner" style="display:none;"></div>
-
-    <div class="proc-row">
-      <div class="proc-card">
-        <label class="proc-label">New Button Text</label>
-        <input type="text" id="proc-btnText" placeholder='e.g. "Use Promo"' value="Use Promo" />
-      </div>
-      <div class="proc-tally">
-        <div class="proc-tally-num" id="proc-tallyNum">—</div>
-        <div class="proc-tally-label">Found</div>
-      </div>
-    </div>
-
-    <div class="proc-btn-row">
-      <button class="primary" id="proc-process-btn">⚡ Process</button>
-      <button id="proc-clear-btn">✕ Clear</button>
-    </div>
-
-    <div class="proc-card">
-      <div class="proc-output-header">
-        <span style="font-size:12px;font-weight:600;color:var(--text);">Output</span>
-        <button id="proc-copyBtn" style="display:none;" class="small">Copy HTML</button>
-      </div>
-      <textarea id="proc-outputArea" rows="8" readonly placeholder="Modified HTML will appear here…"></textarea>
-    </div>
-  </div>
-
   <!-- ── Links: monetized links through the magic URL service ── -->
   <div class="pane" id="pane-links">
-    <p class="processor-desc">Turn normal web addresses into monetized DealNews links. One per line: <code>Link text / address</code>, or just an address.</p>
+    <p class="tool-desc">Turn normal web addresses into monetized DealNews links. One per line: <code>Link text / address</code>, or just an address.</p>
 
-    <div class="proc-card">
+    <div class="tool-card">
       <div class="links-settings">
         <div class="links-field">
-          <label class="proc-label" for="links-token">Magic URL token</label>
+          <label class="tool-label" for="links-token">Magic URL token</label>
           <input type="password" id="links-token" autocomplete="off" placeholder="Paste once, kept in this browser" />
         </div>
         <div class="links-field">
-          <label class="proc-label" for="links-email">Your email</label>
+          <label class="tool-label" for="links-email">Your email</label>
           <input type="text" id="links-email" autocomplete="off" placeholder="name@dealnews.com" />
         </div>
         <span class="token-status" id="links-status">—</span>
       </div>
     </div>
 
-    <div class="proc-card">
-      <label class="proc-label" for="links-input">Links</label>
+    <div class="tool-card">
+      <label class="tool-label" for="links-input">Links</label>
       <textarea id="links-input" rows="5" placeholder="Use Promo Code / https://www.aliexpress.us/&#10;https://www.target.com/"></textarea>
       <label class="links-check"><input type="checkbox" id="links-button" /> Make them buttons (adds the CTA button classes)</label>
     </div>
 
-    <div class="proc-btn-row">
+    <div class="tool-btn-row">
       <button class="primary" id="links-make-btn">Make links</button>
       <button id="links-clear-btn">Clear</button>
       <button id="links-copyall-btn" class="small" style="display:none;">Copy all tags</button>

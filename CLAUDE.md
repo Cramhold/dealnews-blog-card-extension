@@ -24,7 +24,7 @@ Bump `"version"` in `manifest.json` (semver) whenever a change lands that alters
 - Minor (`x.MINOR.x`) — new functionality, non-breaking additions
 - Major (`MAJOR.x.x`) — significant overhauls or breaking changes to how a tab/flow works
 
-Currently at `2.39.2`. Each bump gets a short entry at the top of CHANGELOG.md (what changed and why, function names). Don't put version history in this file.
+Currently at `2.41.0`. Each bump gets a short entry at the top of CHANGELOG.md (what changed and why, function names). Don't put version history in this file.
 
 ## Architecture
 
@@ -45,7 +45,6 @@ index.html          Live Feed Generator — standalone, not part of the extensio
 ### Tabs (`sidebar.html` / `sidebar.js`)
 
 - **Configure** — add offers by DatoCMS or legacy ID or by searching the site's live offers (`findState`/`runFind`, see "Find offers" in `docs/configure-tab.md`), reorder/sort/lock them, edit CTA text (`addOfferById`, `sortOffers`, `moveOffer`); has its own Edit/Preview/HTML sub-nav — see "Configure sub-tabs" in `docs/configure-tab.md`
-- **Processor** — standalone bulk find/replace utility: pastes arbitrary HTML and rewrites the text of every element carrying the `PROC_TARGET_CLASS` class token (`btn-cta`); unrelated to the offers list state (`processHTML`)
 - **Links** — monetized links: lines of `Link text / address` become the CMS plugin's tags through the magic URL service (`makeLinks`, `renderLinks`, see "Links tab and the working-copy bridge" in `docs/links-and-bridge.md`)
 - **Article** — the article scanner flow described above (`loadFromPage`, `checkAllExpirations`, `removeAndRegenerate`); also has an optional visual preview of loaded cards (`toggleArticlePreview`/`renderArticlePreview`, see "Article visual preview" in `docs/article-tab.md`), an automatic data-iref tag audit with a per-card and bulk in-place fix (`analyzeIrefTags`/`applyIrefFix`/`fixAllIrefIssues`, see "Iref tag audit" and "Iref fix" in `docs/article-tab.md`), an optional per-card/bulk move into an article's existing Expired-cards grouping instead of removal (`toggleMoveToExpiredGroup`/`moveAllExpiredToGroup`, see "Expired group" in `docs/article-tab.md`), and a plain-text Find & Replace against the loaded HTML with a preview-then-apply match list (`previewArticleFindMatches`/`applySelectedFindReplacements`, see "Find & Replace" in `docs/article-tab.md`)
 
@@ -66,7 +65,6 @@ Each one comes from a past bug.
   - Omit the attribute entirely when the Blog Content ID is blank.
 - **Escaping:** `esc()` for attributes, `escText()` for text (it writes `&nbsp;` and leaves quotes alone). `dastNodeToHTML()` output is trusted HTML; don't escape it again.
 - **Match classes by token** (`.btn-cta`, `.bu-content.bu-is-flex-grow-1`), never by exact `class` string or tag name.
-- **Classic and Compact are frozen:** `legacyCardHTML()` must stay byte-identical to the original generator, indentation included.
 - **Page scripts** (`cardMoreScript()`, `cardSortScript()`, `tableCopyScript()`, Live Feed) use DOM calls and `textContent` only. No `<tag`-shaped text in the source, no outside references, ES5 only. Never two `''` on one line: the CMS editor reads a pair as wiki italics and writes `<i>` into the script.
 - **`setTab()` and `setSubTab()` stay separate** functions with separate name arrays.
 - **Network data goes in with `textContent`**, never `innerHTML`.
@@ -78,7 +76,7 @@ Read the relevant file before changing that area.
 
 | File | Covers |
 |---|---|
-| `docs/card-styles.md` | Card options, Standard / Classic / Compact / Creator Pick / Table cards, offer description formatting (dast to HTML), the generated HTML |
+| `docs/card-styles.md` | Card options, Standard / Creator Pick / Table cards, offer description formatting (dast to HTML), the generated HTML |
 | `docs/configure-tab.md` | Configure sub-tabs, Find offers |
 | `docs/article-tab.md` | Keep (intentionally-expired) cards, visual preview, iref audit and fix, Find & Replace, reordering, regenerating, Expired group, Change Log, tracking link detection |
 | `docs/links-and-bridge.md` | Links tab and the working-copy bridge (monetized links) |
@@ -95,7 +93,7 @@ The sidebar cannot access the page DOM directly. `sidebar.js` sends messages to 
 
 Both messages accept an optional `selector` field (from `#editor-selector` input, persisted to `chrome.storage.sync`) to override auto-detection.
 
-`content.js` also defines `SET_ARTICLE_HTML`/`setEditorHTML()`, but nothing in `sidebar.js` currently sends that message — see "No Save to Page" below.
+`content.js` used to also handle a `SET_ARTICLE_HTML` write message; it was removed in `2.40.0` because nothing sent it — see "No Save to Page" below.
 
 ### Editor detection (`content.js`)
 
@@ -119,7 +117,7 @@ A "Save to Page" button once wrote the regenerated HTML directly into the editor
 - Daily counter author: `chrome.storage.sync` key `countAuthorId` (a DatoCMS Author record ID)
 - Magic URL token and the user's email: `chrome.storage.local` keys `magicToken` and `magicEmail` (this browser only)
 - Update-check cache/dismissal: `chrome.storage.local` keys `updateCheck` and `updateDismissed` (per-machine, deliberately not synced)
-- Card options (Style, Layout and every On/Off choice): `chrome.storage.sync` key `cardOptions`, see "Card options" in `docs/card-styles.md`
+- Card options (Style and every On/Off choice): `chrome.storage.sync` key `cardOptions`, see "Card options" in `docs/card-styles.md`
 - None of these use `localStorage`
 
 ### DatoCMS API

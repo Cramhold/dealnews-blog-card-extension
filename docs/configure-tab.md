@@ -8,7 +8,7 @@ The Configure tab holds three views — Edit, Preview, HTML — behind an intern
 
 `setSubTab()` mirrors `setTab()`'s pattern exactly (toggle `.subpane`/`.subtab` `active` classes by name) but is a separate function/array (`['edit', 'preview', 'html']`) — `setTab()` itself now only knows about the four real top-level tabs (`configure`, `processor`, `article`, `live`) and has no awareness that Configure has sub-views at all. Don't merge these two functions or arrays; a sub-view name colliding with a future top-level tab name (or vice versa) would silently break the wrong one.
 
-Re-rendering behavior is unchanged from when these were top-level tabs: `renderPreview()`/`renderHTMLOut()` run only on switching *into* that sub-view (inside `setSubTab()`), not live on every offers edit — except `setCardLayout()` (the Grid/Vertical toggle), which still eagerly re-renders both regardless of which sub-view is currently visible, exactly as it did before the merge.
+Re-rendering behavior is unchanged from when these were top-level tabs: `renderPreview()`/`renderHTMLOut()` run only on switching *into* that sub-view (inside `setSubTab()`), not live on every offers edit — except `setCardStyle()` and the On/Off setters (`setToggle()`), which still eagerly re-render both regardless of which sub-view is currently visible, exactly as it did before the merge.
 
 `.subtab`/`.subtabs` (sidebar.css) are visually similar to `.sort-btn` (same pill shape, same active-fills-dark treatment) but are a deliberately separate class — `.sort-btn` means "sort/layout mode," `.subtab` means "which view is showing." Don't collapse them into one class; they're reused independently and a shared class would make a future style change to one silently affect the other.
 
